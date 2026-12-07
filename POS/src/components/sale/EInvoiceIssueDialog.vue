@@ -1,5 +1,5 @@
 <template>
-	<Dialog v-model="show" :options="{ title: __('Issue E-Invoice'), size: 'lg' }">
+	<Dialog v-model="show" :options="{ title: __('Issue E-Invoice'), size: draft ? '2xl' : 'lg' }">
 		<template #body-content>
 			<div class="flex flex-col gap-4 text-start">
 				<div v-if="loading" class="flex items-center justify-center py-8">
@@ -28,6 +28,64 @@
 				<template v-else>
 					<p class="text-sm text-gray-600">{{ __('Invoice {0}', [invoiceName]) }}</p>
 
+					<!-- Bản nháp: đúng dữ liệu sẽ gửi VNPT, chưa gửi gì (PM-FEAT-00094, chị Hằng duyệt 07/12) -->
+					<div v-if="draft" class="flex flex-col gap-3">
+						<p class="text-sm font-semibold text-gray-900">{{ __('E-invoice draft: check before issuing') }}</p>
+						<p v-for="(m, i) in draft.problems || []" :key="'p' + i" class="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-2">{{ m }}</p>
+						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+							<div class="rounded-lg border border-gray-200 p-3">
+								<p class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{ __('Seller details') }}</p>
+								<p class="font-medium text-gray-900">{{ draft.seller?.Ten }}</p>
+								<p v-if="draft.seller?.MST" class="text-gray-700">{{ __('Tax code') }}: {{ draft.seller.MST }}</p>
+								<p v-if="draft.seller?.DChi" class="text-gray-700">{{ draft.seller.DChi }}</p>
+							</div>
+							<div class="rounded-lg border border-blue-200 bg-blue-50 p-3">
+								<p class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{ __('Buyer details') }}</p>
+								<p class="font-medium text-gray-900">{{ draft.buyer?.name || draft.buyer?.unit_name }}</p>
+								<p v-if="draft.buyer?.unit_name && draft.buyer.unit_name !== draft.buyer.name" class="text-gray-700">{{ __('Unit name') }}: {{ draft.buyer.unit_name }}</p>
+								<p v-if="draft.buyer?.tax_id" class="text-gray-700">{{ __('Tax code') }}: {{ draft.buyer.tax_id }}</p>
+								<p v-if="showAddress(draft.buyer?.address)" class="text-gray-700">{{ draft.buyer.address }}</p>
+								<p v-if="draft.buyer?.phone" class="text-gray-700">{{ __('Phone') }}: {{ draft.buyer.phone }}</p>
+								<p v-if="draft.buyer?.email" class="text-gray-700">{{ __('Email') }}: {{ draft.buyer.email }}</p>
+							</div>
+						</div>
+						<p class="text-xs text-gray-500">
+							{{ __('Form code') }} {{ draft.pattern }} · {{ __('Invoice series') }} {{ draft.serial }} · {{ __('Payment method') }} {{ draft.payment_method }}
+						</p>
+						<div class="overflow-x-auto rounded-lg border border-gray-200">
+							<table class="min-w-full text-xs">
+								<thead class="bg-gray-50 text-gray-600">
+									<tr>
+										<th class="px-2 py-1 text-start">#</th>
+										<th class="px-2 py-1 text-start">{{ __('Item') }}</th>
+										<th class="px-2 py-1 text-end">{{ __('Qty') }}</th>
+										<th class="px-2 py-1 text-end">{{ __('Rate') }}</th>
+										<th class="px-2 py-1 text-end">{{ __('Amount') }}</th>
+										<th class="px-2 py-1 text-end">{{ __('Tax %') }}</th>
+										<th class="px-2 py-1 text-end">{{ __('Tax') }}</th>
+									</tr>
+								</thead>
+								<tbody>
+									<tr v-for="it in draft.items || []" :key="it.stt" class="border-t border-gray-100">
+										<td class="px-2 py-1">{{ it.stt }}</td>
+										<td class="px-2 py-1">{{ it.name }}<span v-if="it.uom" class="text-gray-500"> ({{ it.uom }})</span></td>
+										<td class="px-2 py-1 text-end">{{ num(it.qty) }}</td>
+										<td class="px-2 py-1 text-end">{{ num(it.rate) }}</td>
+										<td class="px-2 py-1 text-end">{{ num(it.amount) }}</td>
+										<td class="px-2 py-1 text-end">{{ it.tax_rate }}</td>
+										<td class="px-2 py-1 text-end">{{ num(it.tax) }}</td>
+									</tr>
+								</tbody>
+							</table>
+						</div>
+						<div class="text-end text-sm">
+							<p>{{ __('Total before tax') }}: <b>{{ money(draft.totals?.before_tax) }}</b> · {{ __('Tax') }}: <b>{{ money(draft.totals?.tax) }}</b></p>
+							<p>{{ __('Grand total') }}: <b class="text-base">{{ money(draft.totals?.grand_total) }}</b></p>
+							<p v-if="draft.totals?.in_words" class="text-xs text-gray-500">{{ draft.totals.in_words }}</p>
+						</div>
+					</div>
+
+					<template v-if="!draft">
 					<div class="grid grid-cols-2 gap-2">
 						<button
 							v-for="opt in buyerTypes"
@@ -56,16 +114,6 @@
 							<div class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
 								<p class="text-xs text-gray-500">{{ __('Customer') }}</p>
 								<p class="text-sm font-semibold text-gray-900">{{ consumerName }}</p>
-							</div>
-							<div v-if="confirmStep === 1" class="rounded-lg border-2 border-red-300 bg-red-50 p-3">
-								<p class="text-sm font-bold text-red-700">{{ __('Salesperson: ask the customer carefully whether they want an invoice.') }}</p>
-								<p class="mt-1 text-xs text-red-700">{{ __('Only continue if the customer does not want an invoice.') }}</p>
-							</div>
-							<div v-else-if="confirmStep === 2" class="rounded-lg border-2 border-red-300 bg-red-50 p-3">
-								<p class="text-sm font-bold text-red-700">
-									{{ __('Issue the e-invoice for invoice {0} to customer "{1}"?', [invoiceName, consumerName]) }}
-								</p>
-								<p class="mt-1 text-xs text-red-700">{{ __('An issued e-invoice cannot be edited from the POS.') }}</p>
 							</div>
 						</template>
 					</template>
@@ -104,6 +152,20 @@
 							</div>
 						</div>
 					</template>
+					</template>
+
+					<template v-if="needsConfirm">
+						<div v-if="confirmStep === 1" class="rounded-lg border-2 border-red-300 bg-red-50 p-3">
+							<p class="text-sm font-bold text-red-700">{{ __('Salesperson: ask the customer carefully whether they want an invoice.') }}</p>
+							<p class="mt-1 text-xs text-red-700">{{ __('Only continue if the customer does not want an invoice.') }}</p>
+						</div>
+						<div v-else-if="confirmStep === 2" class="rounded-lg border-2 border-red-300 bg-red-50 p-3">
+							<p class="text-sm font-bold text-red-700">
+								{{ __('Issue the e-invoice for invoice {0} to customer "{1}"?', [invoiceName, consumerName]) }}
+							</p>
+							<p class="mt-1 text-xs text-red-700">{{ __('An issued e-invoice cannot be edited from the POS.') }}</p>
+						</div>
+					</template>
 
 					<p v-if="error" class="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{{ error }}</p>
 				</template>
@@ -111,13 +173,13 @@
 		</template>
 		<template #actions>
 			<div class="flex gap-2 justify-end">
-				<Button v-if="confirmStep > 0 && !issued" variant="subtle" @click="confirmStep = 0">{{ __('Back') }}</Button>
+				<Button v-if="(confirmStep > 0 || draft) && !issued" variant="subtle" @click="backToForm">{{ __('Back') }}</Button>
 				<Button v-else variant="subtle" @click="show = false">{{ __('Close') }}</Button>
 				<Button
 					v-if="canIssue && !issued"
 					variant="solid"
 					:theme="confirmStep > 0 ? 'red' : 'blue'"
-					:loading="issuing"
+					:loading="issuing || previewing"
 					:disabled="stepLocked"
 					@click="onIssueClick"
 				>
@@ -132,6 +194,7 @@
 import { Button, Dialog, call } from "frappe-ui"
 import { computed, reactive, ref, watch } from "vue"
 import { logger } from "@/utils/logger"
+import { formatCurrency } from "@/utils/currency"
 
 const log = logger.create("EInvoiceIssueDialog")
 
@@ -175,11 +238,40 @@ const needsConfirm = computed(() => form.buyer_type === "retail" && !wantsInvoic
 // cannot skip a confirmation the cashier never read
 const stepLocked = ref(false)
 let stepLockTimer = null
+// Draft before issuing (VNPT only): null = not shown; previewOff = provider has no draft, skip the step
+const draft = ref(null)
+const previewing = ref(false)
+const previewOff = ref(false)
+
+const money = (x) => (x === "" || x == null ? "" : formatCurrency(Number(x), draft.value?.currency || "VND"))
+// The core sends "." as the address of "Bán cho người tiêu dùng" (VNPT needs a value): nothing to show
+const showAddress = (a) => !!a && a.trim() !== "."
+const num = (x) => (x === "" || x == null ? "" : Number(x).toLocaleString("vi-VN"))
+
+function lockStep() {
+	stepLocked.value = true
+	clearTimeout(stepLockTimer)
+	stepLockTimer = setTimeout(() => {
+		stepLocked.value = false
+	}, 1000)
+}
+
+function backToForm() {
+	confirmStep.value = 0
+	draft.value = null
+}
+
+function buyerArgs() {
+	// No invoice wanted: send nothing but the type, the server writes "Bán cho người tiêu dùng"
+	return needsConfirm.value ? { buyer_type: "retail" } : { ...form, wants_invoice: wantsInvoice.value ? 1 : 0 }
+}
 
 const issueLabel = computed(() => {
 	if (confirmStep.value === 1) return __("Customer does not want an invoice")
 	if (confirmStep.value === 2) return __("Issue E-Invoice")
-	return wantsInvoice.value ? __("Issue E-Invoice") : __("Issue")
+	if (!draft.value && !previewOff.value) return __("Preview E-Invoice")
+	if (draft.value && needsConfirm.value) return __("Continue")
+	return needsConfirm.value ? __("Issue") : __("Issue E-Invoice")
 })
 
 function clearBuyer() {
@@ -200,18 +292,38 @@ function onWantsInvoiceChange() {
 	clearBuyer()
 }
 
-function onIssueClick() {
-	if (stepLocked.value) return
+async function onIssueClick() {
+	if (stepLocked.value || previewing.value) return
+	if (!draft.value && !previewOff.value) {
+		// Always stop here: the draft, an error, or (provider has none) the button turns into "Issue"
+		await preview()
+		lockStep()
+		return
+	}
 	if (needsConfirm.value && confirmStep.value < 2) {
 		confirmStep.value += 1
-		stepLocked.value = true
-		clearTimeout(stepLockTimer)
-		stepLockTimer = setTimeout(() => {
-			stepLocked.value = false
-		}, 1000)
+		lockStep()
 		return
 	}
 	issue()
+}
+
+async function preview() {
+	previewing.value = true
+	error.value = ""
+	try {
+		const r = await call("pos_next.api.einvoice_pos.preview_pos_einvoice", {
+			sales_invoice: props.invoiceName,
+			...buyerArgs(),
+		})
+		if (r?.available) draft.value = r
+		else previewOff.value = true
+	} catch (e) {
+		log.error("Error building e-invoice draft:", e)
+		error.value = errorText(e)
+	} finally {
+		previewing.value = false
+	}
 }
 
 const cqtLabel = computed(() => {
@@ -238,6 +350,8 @@ async function load() {
 	lookupNote.value = ""
 	confirmStep.value = 0
 	wantsInvoice.value = false
+	draft.value = null
+	previewOff.value = false
 	try {
 		const state = await call("pos_next.api.einvoice_pos.get_pos_einvoice_state", {
 			sales_invoice: props.invoiceName,
@@ -250,6 +364,7 @@ async function load() {
 			canIssue.value = true
 			prefill = state.prefill || {}
 			consumerName.value = state.consumer_name || consumerName.value
+			previewOff.value = !state.has_preview
 			Object.assign(form, { buyer_type: state.buyer_type || "retail" }, prefill)
 		}
 	} catch (e) {
@@ -297,13 +412,9 @@ async function issue() {
 	issuing.value = true
 	error.value = ""
 	try {
-		// No invoice wanted: send nothing but the type, the server writes "Bán cho người tiêu dùng"
-		const buyer = needsConfirm.value
-			? { buyer_type: "retail" }
-			: { ...form, wants_invoice: wantsInvoice.value ? 1 : 0 }
 		const r = await call("pos_next.api.einvoice_pos.issue_pos_einvoice", {
 			sales_invoice: props.invoiceName,
-			...buyer,
+			...buyerArgs(),
 		})
 		issued.value = r
 		emit("issued", r)
@@ -311,6 +422,7 @@ async function issue() {
 		log.error("Error issuing e-invoice:", e)
 		error.value = errorText(e)
 		confirmStep.value = 0
+		draft.value = null
 	} finally {
 		issuing.value = false
 	}
@@ -329,6 +441,13 @@ watch(
 				prefill.tax_id ? { ...prefill } : { buyer_name: "", tax_id: "", address: "", email: "", phone: "" },
 			)
 		}
+	},
+)
+
+watch(
+	() => [form.buyer_type, form.buyer_name, form.tax_id, form.address, form.email, form.phone, wantsInvoice.value],
+	() => {
+		if (draft.value) backToForm()
 	},
 )
 

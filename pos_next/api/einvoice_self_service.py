@@ -27,6 +27,16 @@ def _company_uses_einvoice(company: str) -> bool:
 	return bool(cfg and cfg.get("use_einvoice"))
 
 
+def _company_prints_self_service_qr(company: str) -> bool:
+	"""Company.pos_print_einvoice_self_service_qr (default on). Off: no QR block on any POS
+	receipt — Jinja print format, browser receipt, USB thermal — since all three read
+	get_self_service_qr_payload. The self-service link itself still works (PM-FEAT-00094)."""
+	if not company or not frappe.get_meta("Company").has_field("pos_print_einvoice_self_service_qr"):
+		return True
+	value = frappe.db.get_value("Company", company, "pos_print_einvoice_self_service_qr")
+	return value is None or bool(int(value))
+
+
 def ensure_self_service_einvoice_token(sales_invoice_name: str) -> None:
 	"""After SI submit: generate opaque token + expiry (creation + 2h) for QR URL."""
 	if not sales_invoice_name or not frappe.db.exists("Sales Invoice", sales_invoice_name):
@@ -459,6 +469,8 @@ def serve_einvoice_pdf(t: str | None = None, token: str | None = None) -> None:
 def get_self_service_qr_payload(sales_invoice_name: str) -> Dict[str, Any]:
 	"""For POS receipt / API (authenticated): URL + optional qr image link."""
 	if not sales_invoice_name or not _meta_has_si_field("pos_self_service_einvoice_token"):
+		return {}
+	if not _company_prints_self_service_qr(frappe.db.get_value("Sales Invoice", sales_invoice_name, "company")):
 		return {}
 	try:
 		# Lazily create token if submit hook missed it or HDDT was enabled after posting

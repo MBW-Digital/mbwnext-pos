@@ -1994,3 +1994,5 @@
 "Grand total","Tổng thanh toán",""
 "Preview E-Invoice","Xem nháp HĐĐT",""
 "Continue","Tiếp tục",""
+"Print e-invoice self-service QR on POS receipts","In mã QR tự xuất hóa đơn điện tử trên phiếu POS",""
+"Untick to hide the ""E-invoice QR code"" block (customer scans to request an e-invoice) on POS receipts: the system print format, the POS browser receipt and the USB thermal receipt. The self-service link itself keeps working.","Bỏ tích để ẩn khối ""MÃ QR HÓA ĐƠN ĐIỆN TỬ"" (khách quét để tự xuất hóa đơn) trên phiếu in POS: mẫu in của hệ thống, phiếu in trên trình duyệt POS và phiếu in máy in nhiệt USB. Đường dẫn tự xuất hóa đơn vẫn dùng được.",""

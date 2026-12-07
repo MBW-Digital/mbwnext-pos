@@ -81,6 +81,18 @@ def _customer_prefill(si) -> Dict[str, str]:
 	}
 
 
+def _has_preview(company: str) -> bool:
+	"""Draft before issuing: only VNPT, and only with an mbwnext_einvoice that has the draft function."""
+	if (frappe.db.get_value("Company", company, "provider") or "").strip() != "VNPT":
+		return False
+	try:
+		from mbwnext_einvoice.integrations.common import normalize_buyer_input  # noqa: F401
+		from mbwnext_einvoice.integrations.vnpt.service import preview_invoice_from_sales_invoice  # noqa: F401
+	except ImportError:
+		return False
+	return True
+
+
 @frappe.whitelist()
 def get_pos_einvoice_state(sales_invoice: str) -> Dict[str, Any]:
 	"""Can this bill get its e-invoice from the POS, and with which buyer data to start."""
@@ -105,6 +117,7 @@ def get_pos_einvoice_state(sales_invoice: str) -> Dict[str, Any]:
 		# Individual is the default; the cashier switches to Company on purpose
 		"buyer_type": "retail",
 		"consumer_name": ANONYMOUS_CONSUMER_NAME,
+		"has_preview": _has_preview(si.company),
 	}
 
 
@@ -191,3 +204,54 @@ def issue_pos_einvoice(
 		"cqt_status": issued.einvoice_cqt_status or "",
 		"paired_return": result.get("paired_return"),
 	}
+
+
+@frappe.whitelist()
+def preview_pos_einvoice(
+	sales_invoice: str,
+	buyer_type: str = "retail",
+	buyer_name: str | None = None,
+	tax_id: str | None = None,
+	address: str | None = None,
+	email: str | None = None,
+	phone: str | None = None,
+	wants_invoice: int | str | None = 0,
+) -> Dict[str, Any]:
+	"""Draft of the e-invoice the cashier is about to issue: no call to the provider, nothing saved.
+
+	Same checks as issue_pos_einvoice. Only VNPT has a draft; for other providers, or a site whose
+	mbwnext_einvoice has no draft function yet, returns {"available": False} and the dialog skips it.
+	"""
+	si = _load_invoice(sales_invoice)
+	if not si:
+		frappe.throw(_("The invoice is still syncing. Try again in a moment."))
+	if cint(si.get("created_einvoice")):
+		frappe.throw(_("E-invoice {0} has already been issued for this invoice.").format(si.get("einvoice_no") or ""))
+	reason = _blocked_reason(si)
+	if reason:
+		frappe.throw(reason)
+
+	if not _has_preview(si.company):
+		return {"available": False}
+	from mbwnext_einvoice.integrations.common import normalize_buyer_input
+	from mbwnext_einvoice.integrations.vnpt.service import preview_invoice_from_sales_invoice
+
+	if buyer_type == "company" and tax_id and not (buyer_name or "").strip():
+		# Same as issue_pos_einvoice: a company left without a name takes it from the customer list
+		buyer_name = _resolve_buyer_master_by_tax_id("".join(tax_id.split())).get("name") or ""
+	staged = normalize_buyer_input(
+		buyer_type=buyer_type,
+		wants_invoice=wants_invoice,
+		buyer_name=buyer_name,
+		tax_id=tax_id,
+		address=address,
+		email=email,
+		phone=phone,
+	)
+	old_ignore = frappe.flags.ignore_permissions
+	frappe.flags.ignore_permissions = True
+	try:
+		draft = preview_invoice_from_sales_invoice(si.name, staged)
+	finally:
+		frappe.flags.ignore_permissions = old_ignore
+	return {"available": True, **draft}

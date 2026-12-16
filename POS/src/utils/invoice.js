@@ -70,3 +70,33 @@ export function getInvoiceStatusTheme(status) {
 
 	return 'gray'
 }
+
+/**
+ * Trạng thái HĐĐT của một hoá đơn (PM-TASK-00570), dùng chung cho Chi tiết hoá đơn và danh sách.
+ * Chỉ có khi site có app hoá đơn điện tử (ô created_einvoice có trong dữ liệu) và hoá đơn đã gửi.
+ * @returns {{label: string, short: string, style: object, canIssue?: boolean}|null}
+ * label = nhãn đầy đủ (Chi tiết, tooltip); short = nhãn gọn cho thẻ danh sách
+ */
+export function getEinvoiceBadge(inv) {
+	if (!inv || inv.docstatus !== 1 || !("created_einvoice" in inv)) return null
+	// Màu đặt trực tiếp (Thắng 16/12): chưa xuất = chữ đỏ, đã xuất = chữ xanh.
+	// Không dùng lớp Tailwind vì theme POS ép các màu về cùng tông hồng.
+	const RED = { color: "#dc2626", backgroundColor: "#fee2e2" }
+	const GREEN = { color: "#15803d", backgroundColor: "#dcfce7" }
+	if (!inv.created_einvoice) {
+		return { label: __("Not issued yet"), short: __("Not issued yet"), style: RED, canIssue: !inv.is_return }
+	}
+	const cqt = {
+		Accepted: __("accepted by tax authority"),
+		Rejected: __("rejected by tax authority"),
+		Sent: __("sent to tax authority"),
+	}[inv.einvoice_cqt_status]
+	const label = inv.einvoice_no ? __("Issued, No. {0}", [inv.einvoice_no]) : __("Issued")
+	return {
+		label: cqt ? `${label} · ${cqt}` : label,
+		// Thẻ cảm ứng không có rê chuột: CQT từ chối phải đọc được ngay trên nhãn gọn
+		short: inv.einvoice_cqt_status === "Rejected" ? `${__("Issued")} · ${__("rejected by tax authority")}` : __("Issued"),
+		// CQT từ chối thì hoá đơn chưa hợp lệ: chữ đỏ
+		style: inv.einvoice_cqt_status === "Rejected" ? RED : GREEN,
+	}
+}

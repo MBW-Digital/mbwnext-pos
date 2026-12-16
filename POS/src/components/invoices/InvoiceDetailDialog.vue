@@ -47,7 +47,7 @@
 								</div>
 								<div v-if="einvoiceStatus" class="text-start">
 									<span class="text-gray-600">{{ __('E-Invoice:') }}</span>
-									<span :class="['ms-2 px-2 py-0.5 text-xs font-semibold rounded-full', einvoiceStatus.color]">{{ einvoiceStatus.label }}</span>
+									<span class="ms-2 px-2 py-0.5 text-xs font-semibold rounded-full" :style="einvoiceStatus.style">{{ einvoiceStatus.label }}</span>
 									<button
 										v-if="einvoiceStatus.canIssue"
 										type="button"
@@ -365,13 +365,13 @@
 			</div>
 		</template>
 	</Dialog>
-	<EInvoiceIssueDialog v-model="showEInvoiceDialog" :invoice-name="invoiceData?.name" @issued="loadInvoiceDetails" />
+	<EInvoiceIssueDialog v-model="showEInvoiceDialog" :invoice-name="invoiceData?.name" @issued="onEinvoiceIssued" />
 </template>
 
 <script setup>
 import { useFormatters } from "@/composables/useFormatters"
 import { DEFAULT_CURRENCY, formatCurrency as formatCurrencyUtil } from "@/utils/currency"
-import { getInvoiceStatusColor } from "@/utils/invoice"
+import { getInvoiceStatusColor, getEinvoiceBadge } from "@/utils/invoice"
 import { logger } from "@/utils/logger"
 import { Button, Dialog, call } from "frappe-ui"
 import { useToast } from "@/composables/useToast"
@@ -428,6 +428,12 @@ function formatDiscountPercent(item) {
 }
 
 const emit = defineEmits(["update:modelValue", "print-invoice", "invoice-changed"])
+
+// Xuất HĐĐT xong: nạp lại chi tiết và báo danh sách để thẻ đổi sang "Đã xuất" (PM-TASK-00570)
+async function onEinvoiceIssued() {
+	emit("invoice-changed", invoiceData.value?.name)
+	await loadInvoiceDetails()
+}
 
 const show = ref(props.modelValue)
 const loading = ref(false)
@@ -501,20 +507,7 @@ const paymentRows = computed(() => {
 })
 
 // Trạng thái HĐĐT, chỉ khi site có app hoá đơn điện tử (ô created_einvoice) và hoá đơn đã gửi
-const einvoiceStatus = computed(() => {
-	const inv = invoiceData.value
-	if (!inv || inv.docstatus !== 1 || !("created_einvoice" in inv)) return null
-	if (!inv.created_einvoice) {
-		return { label: __("Not issued yet"), color: "bg-orange-100 text-orange-800", canIssue: !inv.is_return }
-	}
-	const cqt = {
-		Accepted: [__("accepted by tax authority"), "bg-green-100 text-green-800"],
-		Rejected: [__("rejected by tax authority"), "bg-red-100 text-red-800"],
-		Sent: [__("sent to tax authority"), "bg-blue-100 text-blue-800"],
-	}[inv.einvoice_cqt_status] || [null, "bg-blue-100 text-blue-800"]
-	const label = inv.einvoice_no ? __("Issued, No. {0}", [inv.einvoice_no]) : __("Issued")
-	return { label: cqt[0] ? `${label} · ${cqt[0]}` : label, color: cqt[1] }
-})
+const einvoiceStatus = computed(() => getEinvoiceBadge(invoiceData.value))
 
 // Computed: Check if this is a credit sale (Pay on Account - no payments, full outstanding)
 const isCreditSale = computed(() => {

@@ -332,6 +332,14 @@
 														>
 															{{ __(invoice.status) }}
 														</span>
+														<span
+															v-if="getEinvoiceBadge(invoice)"
+															class="text-xs px-2.5 py-1 rounded-full font-semibold whitespace-nowrap"
+															:style="getEinvoiceBadge(invoice).style"
+															:title="getEinvoiceBadge(invoice).label"
+														>
+															{{ __('E-Invoice:') }} {{ getEinvoiceBadge(invoice).short }}
+														</span>
 													</div>
 												</div>
 												<div class="text-end ms-3">
@@ -561,7 +569,7 @@ import PaymentDialog from "@/components/sale/PaymentDialog.vue"
 import { useInvoiceFilters } from "@/composables/useInvoiceFilters"
 import { useInvoiceFiltersStore } from "@/stores/invoiceFilters"
 import { DEFAULT_CURRENCY, formatCurrency as formatCurrencyUtil } from "@/utils/currency"
-import { getInvoiceStatusColor } from "@/utils/invoice"
+import { getInvoiceStatusColor, getEinvoiceBadge } from "@/utils/invoice"
 import { useFormatters } from "@/composables/useFormatters"
 import { useToast } from "@/composables/useToast"
 import { Button, call, LoadingIndicator } from "frappe-ui"

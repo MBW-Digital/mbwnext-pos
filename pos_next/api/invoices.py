@@ -2270,6 +2270,14 @@ def get_invoices(pos_profile, limit=100):
 	if not has_access and not frappe.has_permission("Sales Invoice", "read"):
 		frappe.throw(_("You don't have access to this POS Profile"))
 
+	# Trạng thái HĐĐT (PM-TASK-00570): chỉ có khi site cài mbwnext_einvoice (ô created_einvoice)
+	einvoice_cols = ""
+	if frappe.db.has_column("Sales Invoice", "created_einvoice"):
+		einvoice_cols = ", created_einvoice"
+		for col in ("einvoice_no", "einvoice_cqt_status"):
+			if frappe.db.has_column("Sales Invoice", col):
+				einvoice_cols += ", " + col
+
 	# Query for invoices
 	invoices = frappe.db.sql("""
 		SELECT
@@ -2285,6 +2293,7 @@ def get_invoices(pos_profile, limit=100):
 			docstatus,
 			is_return,
 			return_against
+			{einvoice_cols}
 		FROM
 			`tabSales Invoice`
 		WHERE
@@ -2295,7 +2304,7 @@ def get_invoices(pos_profile, limit=100):
 			posting_date DESC,
 			posting_time DESC
 		LIMIT %(limit)s
-	""", {
+	""".replace("{einvoice_cols}", einvoice_cols), {
 		"pos_profile": pos_profile,
 		"limit": limit
 	}, as_dict=True)

@@ -646,7 +646,7 @@
 "Discount Amount","Valor do Desconto",""
 "Please enter a coupon code","Por favor, insira um código de cupom",""
 "The coupon code you entered is not valid","O código de cupom inserido não é válido",""
-"This coupon requires a minimum purchase of","Este cupom requer uma compra mínima de",""
+"This coupon requires a minimum purchase of {0}","Este cupom requer uma compra mínima de {0}",""
 "Failed to apply coupon. Please try again.","Falha ao aplicar cupom. Por favor, tente novamente.",""
 "Discount has been removed","Desconto foi removido",""
 "Search countries...","Buscar países...",""

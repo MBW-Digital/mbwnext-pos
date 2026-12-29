@@ -657,7 +657,7 @@
 "Discount Amount","قيمة الخصم",""
 "Please enter a coupon code","يرجى إدخال رمز الكوبون",""
 "The coupon code you entered is not valid","رمز الكوبون الذي أدخلته غير صالح",""
-"This coupon requires a minimum purchase of ","هذا الكوبون يتطلب حد أدنى للشراء بقيمة ",""
+"This coupon requires a minimum purchase of {0}","هذا الكوبون يتطلب حد أدنى للشراء بقيمة {0}",""
 "Failed to apply coupon. Please try again.","فشل في تطبيق الكوبون. يرجى المحاولة مرة أخرى.",""
 "Discount has been removed","تمت إزالة الخصم",""
 "Search countries...","البحث عن الدول...",""

@@ -645,7 +645,7 @@
 "Discount Amount","Nilai Diskon",""
 "Please enter a coupon code","Mohon masukan kode kupon",""
 "The coupon code you entered is not valid","Kode kupon yang Anda masukkan tidak valid.",""
-"This coupon requires a minimum purchase of ","Kupon ini memerlukan pembelian minimum sebesar ",""
+"This coupon requires a minimum purchase of {0}","Kupon ini memerlukan pembelian minimum sebesar {0}",""
 "Failed to apply coupon. Please try again.","Pengajuan kupon gagal. Silakan coba lagi.",""
 "Discount has been removed","Diskon telah dihapus",""
 "Search countries...","Cari negara...",""

@@ -303,8 +303,10 @@ async function applyCoupon() {
 		}
 
 		if (!validationData || !validationData.valid) {
-			errorMessage.value =
-				validationData?.message || __("The coupon code you entered is not valid")
+			// Máy chủ trả câu tiếng Anh, dịch ở đây như nhánh mất mạng phía trên
+			errorMessage.value = validationData?.message
+				? __(validationData.message)
+				: __("The coupon code you entered is not valid")
 			showError(errorMessage.value)
 			return
 		}
@@ -313,7 +315,7 @@ async function applyCoupon() {
 
 		// Check minimum amount (on subtotal before tax)
 		if (coupon.min_amount && props.subtotal < coupon.min_amount) {
-			errorMessage.value = __('This coupon requires a minimum purchase of ', [formatCurrency(coupon.min_amount)])
+			errorMessage.value = __('This coupon requires a minimum purchase of {0}', [formatCurrency(coupon.min_amount)])
 			showWarning(errorMessage.value)
 			return
 		}

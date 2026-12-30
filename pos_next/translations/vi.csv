@@ -1817,3 +1817,4 @@
 "Exchange saved: return {0}, new invoice {1}","Đã lưu đổi hàng: phiếu trả {0}, hóa đơn mới {1}",""
 "Exchange payment","Thanh toán đổi hàng",""
 "Exchange: amount after deducting the returned items. Store order promotions and coupons do not apply here.","Đổi hàng: số tiền sau khi trừ hàng trả. KM tổng đơn và coupon của cửa hàng không áp ở đây.",""
+"You don't have permission to issue e-invoices for: {0}","Bạn không có quyền xuất hóa đơn điện tử cho: {0}",""

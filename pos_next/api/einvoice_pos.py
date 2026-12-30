@@ -42,6 +42,11 @@ def _load_invoice(sales_invoice: str):
 	return frappe.get_doc("Sales Invoice", sales_invoice)
 
 
+def _can_issue_permission(si) -> bool:
+	"""Issuing is a tax document: same right as the desk button, submit on this Sales Invoice."""
+	return bool(frappe.has_permission("Sales Invoice", "submit", si.name))
+
+
 def _blocked_reason(si) -> str:
 	if si.docstatus != 1:
 		return _("The invoice is not completed yet.")
@@ -108,6 +113,8 @@ def get_pos_einvoice_state(sales_invoice: str) -> Dict[str, Any]:
 			"cqt_status": si.get("einvoice_cqt_status") or "",
 		}
 	reason = _blocked_reason(si)
+	if not reason and not _can_issue_permission(si):
+		reason = _("You don't have permission to issue the e-invoice for this invoice")
 	if reason:
 		return {"can_issue": False, "reason": reason}
 	prefill = _customer_prefill(si)
@@ -144,6 +151,10 @@ def issue_pos_einvoice(
 	si = _load_invoice(sales_invoice)
 	if not si:
 		frappe.throw(_("The invoice is still syncing. Try again in a moment."))
+	if not _can_issue_permission(si):
+		frappe.throw(
+			_("You don't have permission to issue the e-invoice for this invoice"), frappe.PermissionError
+		)
 	if cint(si.get("created_einvoice")):
 		frappe.throw(_("E-invoice {0} has already been issued for this invoice.").format(si.get("einvoice_no") or ""))
 	reason = _blocked_reason(si)
@@ -219,7 +230,8 @@ def preview_pos_einvoice(
 ) -> Dict[str, Any]:
 	"""Draft of the e-invoice the cashier is about to issue: no call to the provider, nothing saved.
 
-	Same checks as issue_pos_einvoice. Only VNPT has a draft; for other providers, or a site whose
+	Same checks as issue_pos_einvoice except the submit right: reading the bill is enough to see a draft.
+	Only VNPT has a draft; for other providers, or a site whose
 	mbwnext_einvoice has no draft function yet, returns {"available": False} and the dialog skips it.
 	"""
 	si = _load_invoice(sales_invoice)

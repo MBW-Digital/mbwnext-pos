@@ -111,6 +111,30 @@ def _mark_si_as_batched(si_names: List[str], fkey: str, einvoice_no: str) -> Non
 	frappe.db.commit()
 
 
+def _require_issue_permission(si_names: List[str]) -> None:
+	"""Phát hành là lập chứng từ thuế: cần quyền ghi sổ TỪNG Sales Invoice trong danh sách, như khi xuất lẻ.
+
+	Kiểm theo chứng từ mới tính đủ chia sẻ và User Permission trên dòng hàng (kho, trung tâm chi phí…).
+	get_list đi trước để mã không tồn tại cũng chỉ báo thiếu quyền, không lộ mã nào có thật.
+	"""
+	frappe.has_permission("Sales Invoice", "submit", throw=True)
+	if not si_names:
+		return
+	readable = set(
+		frappe.get_list("Sales Invoice", filters={"name": ("in", si_names)}, pluck="name", limit_page_length=0)
+	)
+	blocked = [
+		n for n in si_names if n not in readable or not frappe.has_permission("Sales Invoice", "submit", n)
+	]
+	if blocked:
+		frappe.throw(
+			_("You don't have permission to issue e-invoices for: {0}").format(
+				", ".join(frappe.utils.escape_html(str(n)) for n in blocked[:10])
+			),
+			frappe.PermissionError,
+		)
+
+
 def _execute_consolidated_issue_sync(si_names: List[str], meta: Dict[str, Any]) -> Dict[str, Any]:
 	"""Gọi VNPT + đánh dấu SI (dùng cho đồng bộ và worker)."""
 	from mbwnext_einvoice.integrations.vnpt.service import issue_consolidated_from_si_list
@@ -187,7 +211,6 @@ def issue_consolidated_einvoice(si_names: str | List[str]) -> Dict[str, Any]:
 			si_names = [s.strip() for s in si_names.split(",") if s.strip()]
 
 	si_names = list(si_names)
-
 	max_si = _consolidated_max_si_per_request()
 	if len(si_names) > max_si:
 		frappe.throw(
@@ -196,6 +219,8 @@ def issue_consolidated_einvoice(si_names: str | List[str]) -> Dict[str, Any]:
 			.format(len(si_names), max_si)
 		)
 
+	# Kiểm quyền trước khi kiểm tình trạng: các thông báo phía dưới nói ra tình trạng của từng hóa đơn
+	_require_issue_permission(si_names)
 	meta = _validate_si_list_for_batch(si_names)
 
 	company = meta["company"]
@@ -264,9 +289,11 @@ def get_unissued_retail_si(company: str, date: str, pos_profile: str = "") -> Li
 	if pos_profile:
 		filters["pos_profile"] = pos_profile
 
-	return frappe.db.get_all(
+	# get_list (không phải db.get_all): cần quyền đọc Sales Invoice và áp User Permission
+	return frappe.get_list(
 		"Sales Invoice",
 		filters=filters,
 		fields=["name", "customer_name", "grand_total", "pos_profile", "posting_date"],
 		order_by="name asc",
+		limit_page_length=0,
 	)

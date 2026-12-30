@@ -2013,3 +2013,5 @@
 "Sorry, this gift card is assigned to a specific customer","Thẻ quà tặng này chỉ dành cho khách hàng được chỉ định",""
 "Sorry, you have already used this coupon code","Khách hàng này đã dùng mã giảm giá này rồi",""
 "This coupon can only be applied when the POS is online","Mã này chỉ áp được khi máy bán hàng có mạng",""
+"You don't have permission to issue the e-invoice for this invoice","Bạn không có quyền xuất hóa đơn điện tử cho hóa đơn này",""
+"You don't have permission to issue e-invoices for: {0}","Bạn không có quyền xuất hóa đơn điện tử cho: {0}",""

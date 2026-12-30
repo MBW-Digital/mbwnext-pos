@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Phát hành hóa đơn bảng kê đòi quyền ghi sổ (submit) trên từng Sales Invoice; danh sách hóa đơn chờ xuất
+  áp quyền đọc + User Permission.
+
 ## [1.14.0] - 2026-01-25
 
 ### Added
